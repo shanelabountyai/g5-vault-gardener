@@ -6,7 +6,7 @@ What gets deployed: plain HTML, one stylesheet and `robots.txt`, built on Render
 
 ## Before you start
 
-1. Merge the `demo-live` PR into `main` (the blueprint builds `main`).
+1. Merge the `demo-live` draft PR into `main` (the blueprint builds `main`).
 2. Build and look at it locally once: `uv run gardener demo-site --out site && python3 -m http.server -d site 8000`, then open http://127.0.0.1:8000/.
 
 ## Steps
@@ -15,7 +15,7 @@ What gets deployed: plain HTML, one stylesheet and `robots.txt`, built on Render
 2. **You:** Apply. The first build runs: `pip install uv && uv sync --frozen --no-dev && uv run --frozen --no-dev gardener demo-site --out site`. It needs network access to PyPI and to GitHub for the pinned G0 dependency (public repo). Expect it to print `wrote 77 files (75 pages) to site`.
 3. **You:** Open the service's **Settings** and confirm **Auto-Deploy** is **Off** and pull-request previews are off. (`render.yaml` sets `autoDeployTrigger: "off"`, the key your Handhold blueprint uses; the build session could not read Render's docs to confirm it, D-48.) If it shows On, set it to Off by hand.
 4. **You:** Smoke test the `.onrender.com` URL:
-   - `/` shows "An agent job you can leave alone" and the yellow **Recorded replay** label.
+   - `/` shows "An agent job built to be left alone" and the yellow **Recorded replay** label.
    - Click through all six journey links; each page loads with styling.
    - `/robots.txt` shows `Allow: /$`, `Allow: /index.html`, `Allow: /style.css`, `Disallow: /`.
    - Response headers (browser dev tools, Network tab, or `curl -sI <url>`): `Content-Security-Policy` ending in `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
@@ -33,5 +33,5 @@ The usual causes are no `pip` in the build image or no Python 3.12. Options, in 
 ## Rollback
 
 - **A bad deploy:** Render dashboard → the service → **Events** → pick the last good deploy → **Rollback**. (From memory, not checked against Render's docs in the build session; if your plan shows no Rollback for a static site, revert the commit on `main` and Manual Deploy.)
-- **Take it down entirely:** Settings → **Suspend** (keeps the config) or **Delete Web Service**. Nothing else depends on it; the repo is unaffected.
+- **Take it down entirely:** Settings → **Suspend** (keeps the config) or **Delete** the service. Nothing else depends on it; the repo is unaffected.
 - **A bad change on `main`:** revert the commit in git, then Manual Deploy. Because auto-deploy is off, a bad merge never goes out by itself.

@@ -1,4 +1,4 @@
-"""The static recorded-replay demo site (`gardener demo-site`, D-44..D-52).
+"""The static recorded-replay demo site (`gardener demo-site`, D-44..D-57).
 
 Built twice per test module. Checks: two builds are byte-identical; every figure on the results page is the value the
 cited committed report gives for that label; every note diff changes only frontmatter and the Related section; no page

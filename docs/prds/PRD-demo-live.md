@@ -9,12 +9,12 @@
 | **Who it is for** | A hiring manager for an applied-AI or marketing-ops role who has five minutes and no terminal. They want to see, without installing anything, that an always-on agent job can be left alone: what it touched, what it refused, and how it stops. |
 | **What was decided and left out** | A static site generated from the recorded simulation by a new command, `gardener demo-site --out site/` (D-45): no server code, no JavaScript, no new runtime dependency, any static host. Built on the host from the repo, `site/` not committed (D-46). Left out: any live model call, any free-text input, any real vault, any form, any analytics, any deployment (Shane's hand step, `docs/DEPLOY.md`). |
 | **The complete journey** | Landing (three sentences, a diagram of new note → supervisor → workers → safety check → logged change, with the kill switch, revert and the G0 checks marked) → the simulated day as a timeline (a quiet tick, a busy tick, the tick where a circuit breaker trips) → one note before and after as a diff that shows only frontmatter and the Related section changed → a refusal: an edit the safety rules stopped, and why → the kill switch and a revert restoring a note byte for byte → results: the two committed reports' figures, each cited, and the "not verified" list. |
-| **Why someone comes back in week three** | It is the reference page for the claim. Every number on it is regenerated from the repo on each build and the build fails if the committed reports drift, so the link stays true as the project moves; a reviewer can come back to one note's diff or the breaker tick and find it unchanged and still sourced. |
+| **Why someone comes back in week three** | It is the reference page for the claim. Every number on it is regenerated from the repo on each build and the build fails if the committed reports drift, so the page stays true as the project moves; a reviewer can come back to one note's diff or the breaker tick and find it unchanged and still sourced. |
 | **Design** | Plain paper-and-ink pages with a garden-green accent, a serif for headings and a monospace diff. Light and dark follow the system setting. The diff marks every line with a sign, a word ("added", "removed") and its region (frontmatter, body, Related), so nothing depends on colour. |
 
 ## Problem
 
-The project is a command-line tool. Its proof (`gardener demo`, two committed reports, 92 tests) needs a laptop with `uv`. A reviewer without one sees a README.
+The project is a command-line tool. Its proof (`gardener demo`, two committed reports, the test suite) needs a laptop with `uv`. A reviewer without one sees a README.
 
 ## In scope
 

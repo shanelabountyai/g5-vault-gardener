@@ -1,4 +1,4 @@
-"""Screenshots of the built demo site for docs/demo/ (D-51). Not part of the package or CI.
+"""Screenshots of the built demo site for docs/demo/ (D-55). Not part of the package or CI.
 
 Usage (after `uv run gardener demo-site --out site`):
     python3 scripts/screenshots.py site docs/demo

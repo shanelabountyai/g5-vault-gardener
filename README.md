@@ -64,7 +64,7 @@ Pinned to `shanelabountyai/g0-shared-layer@6f5e605` exactly as G3·C (D-7). **ob
 
 On the recorded fixtures (`gardener simulate`, `gardener quality`, 2026-11-21): a 96-tick day made 145 model calls, 68 notes processed, 79 tags and 203 links added, 3 errors (one designed malformed response, retried and parked), 0 trips, ~144.8k estimated tokens, $0.0156 estimated. Against the 20-note labeled sample: tag precision 0.9375, tag recall 0.9091, type accuracy 0.95, link precision 0.9661, 17/20 notes pass the G0 rubric. These come from mistakes written into the fixtures on purpose (D-24); they say the measuring works, not how good a model is.
 
-## Live demo
+## Live demo (not yet deployed; a recorded replay)
 
 **Not yet deployed.** A static, recorded-replay web demo is built from this repo by `gardener demo-site` (D-45): the simulated day as a timeline, the breaker trip, every note's before-and-after diff, a refused edit, the kill switch and a revert, and the two reports' figures with their sources. No server code, no JavaScript, no model call; it is labelled on every page as a replay of a simulated day on the synthetic vault. Build and open it locally in one command:
 

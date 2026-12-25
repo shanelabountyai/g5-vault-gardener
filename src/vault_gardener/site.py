@@ -1,4 +1,4 @@
-"""`gardener demo-site`: a static, recorded-replay web demo generated from the simulation (D-44..D-52).
+"""`gardener demo-site`: a static, recorded-replay web demo generated from the simulation (D-44..D-57).
 
 Everything on the site is computed at build time by running this repo's own code on temporary copies of the
 synthetic vault, with the recorded (hand-written) responses and a simulated clock: no model is called, nothing
@@ -45,7 +45,7 @@ TICKS = 96
 
 CSP = "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
 
-# Pages that are not the landing page say so to crawlers as well as in robots.txt (D-50).
+# Pages that are not the landing page say so to crawlers as well as in robots.txt (D-51).
 ROBOTS_TXT = "User-agent: *\nAllow: /$\nAllow: /index.html\nAllow: /style.css\nDisallow: /\n"
 
 NAV = [
@@ -61,7 +61,7 @@ NAV = [
 # Not verified for the demo itself (stated on the results page next to NEXT.md's list).
 DEMO_NOT_VERIFIED = [
     "This site has not been deployed anywhere. It exists as files built by `gardener demo-site`.",
-    "The host build command in `render.yaml` has not been run on Render. The Render docs could not be fetched from the build session; its keys follow Shane's working Handhold blueprint (D-48).",
+    "The host build command in `render.yaml` has not been run on Render, and its keys were not checked against Render's documentation (D-48).",
     "Screenshots were taken in Chromium only (Playwright). Safari, Firefox and a screen reader were not tried.",
     "Colour contrast is checked by computing WCAG ratios for the stylesheet's colour pairs in a test, not by an audit tool.",
 ]
@@ -134,7 +134,7 @@ def _next_not_verified() -> str:
     m = re.search(r"^\*\*Not verified:\*\*\s*(.+)$", sec, re.MULTILINE)
     if not m:
         raise SiteBuildError("NEXT.md 2026-11-24 entry has no 'Not verified' line")
-    return m.group(1).strip()
+    return m.group(1).strip().replace("by you", "by the owner")  # the quote addresses Shane; on a public page it would address the visitor
 
 
 def _refusal(work: Path, changes: list[dict[str, Any]]) -> dict[str, Any]:
@@ -149,7 +149,7 @@ def _refusal(work: Path, changes: list[dict[str, Any]]) -> dict[str, Any]:
     try:
         path = ch["path"]
         before = (vault / path).read_bytes().decode("utf-8")
-        tampered = ch["after_text"].replace("# ", "#  ", 1)
+        tampered = ch["after_text"].replace("# Sourdough starter log", "# Sourdough starter log (tidied by the agent)", 1)
         st.observe(path)
         assert st.try_lock(path, "demo-site", 60)
         try:
@@ -392,7 +392,7 @@ def change_summary(rows: list[dict[str, Any]], before: str, after: str) -> str:
 DIAGRAM = """<figure class="diagram">
 <svg viewBox="0 0 640 560" role="img" aria-labelledby="dg-t dg-d" xmlns="http://www.w3.org/2000/svg">
 <title id="dg-t">How a note is tended</title>
-<desc id="dg-d">A new or changed note goes to the supervisor, then to two workers, the Classifier which adds tags and the Linker which adds a Related section, then through the safety check in the only write path, and ends as a logged change with its before and after. Beside the flow: the kill switch, which stops everything, and revert, which restores any change byte for byte. G0 marks show where the shared layer is called.</desc>
+<desc id="dg-d">A new or changed note goes to the supervisor, then to two workers, the Classifier which adds tags and the Linker which adds a Related section, then through the safety check in the only write path, and ends as a logged change with its before and after. Beside the flow: the kill switch, which stops everything, and revert, which restores a change byte for byte unless the owner edited the note since. G0 marks show where the shared layer is called.</desc>
 <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <g class="flow">
 <rect x="20" y="10" width="400" height="64" rx="10"/><text x="40" y="38" class="h">New or changed note</text><text x="40" y="60">Watcher finds it on the next 15-minute tick</text>
@@ -408,14 +408,14 @@ DIAGRAM = """<figure class="diagram">
 </g>
 <g class="side">
 <rect x="446" y="104" width="186" height="92" rx="10"/><text x="460" y="132" class="h">Kill switch</text><text x="460" y="154">stops every agent;</text><text x="460" y="174">stays set until resume</text>
-<rect x="446" y="416" width="186" height="92" rx="10"/><text x="460" y="444" class="h">Revert</text><text x="460" y="466">restores a note</text><text x="460" y="486">byte for byte</text>
+<rect x="446" y="416" width="186" height="92" rx="10"/><text x="460" y="444" class="h">Revert</text><text x="460" y="466">restores a note byte</text><text x="460" y="486">for byte if unedited</text>
 <line x1="446" y1="150" x2="422" y2="150" marker-end="url(#arr)"/><line x1="446" y1="476" x2="422" y2="476" marker-end="url(#arr)"/>
 </g>
 <g class="g0">
 <text x="20" y="540">G0 checks:</text>
 <rect x="400" y="20" width="46" height="22" rx="11"/><text x="423" y="36" text-anchor="middle">G0</text>
 <rect x="400" y="114" width="46" height="22" rx="11"/><text x="423" y="130" text-anchor="middle">G0</text>
-<rect x="400" y="454" width="46" height="22" rx="11"/><text x="423" y="470" text-anchor="middle">G0</text>
+<rect x="340" y="454" width="46" height="22" rx="11"/><text x="363" y="470" text-anchor="middle">G0</text>
 <text x="104" y="540">health at start · observability per call · measurement per tick · evaluation for quality</text>
 </g>
 </svg>
@@ -426,7 +426,7 @@ DIAGRAM = """<figure class="diagram">
 <li><strong>Workers.</strong> The Classifier adds taxonomy tags and a type if missing; the Linker appends a managed Related section. Their output is validated: tags outside the taxonomy and links to unknown notes are dropped.</li>
 <li><strong>Safety check.</strong> The one write path checks the lease, re-reads the file (compare-and-swap), and runs <code>safety.check_change</code>: body hash identical, only <code>tags</code>, <code>type</code> and Related changed. A violation writes nothing and trips the supervisor.</li>
 <li><strong>Logged change.</strong> Whole file before and after, two-phase. Each tick records a <span class="g0tag">G0 measurement</span> event; the quality check uses <span class="g0tag">G0 evaluation</span>.</li>
-<li><strong>Beside the flow:</strong> the kill switch stops every agent and leaves the state consistent; revert restores any change byte for byte.</li>
+<li><strong>Beside the flow:</strong> the kill switch stops every agent and leaves the state consistent; revert restores any change byte for byte unless the owner has edited the note since.</li>
 </ol>
 </figcaption>
 </figure>"""
@@ -434,8 +434,8 @@ DIAGRAM = """<figure class="diagram">
 
 def page_index(m: Model) -> str:
     s = m.day_summary
-    body = f"""<h1>An agent job you can leave alone</h1>
-<p class="lede">Vault Gardener runs every 15 minutes over an Obsidian-style notes vault: a Watcher finds new or changed notes, a Classifier tags them and a Linker connects them, under a supervisor that stops everything when cost, tokens or errors pass a limit. The agents may only add frontmatter tags and a type and append a managed Related section; every write is checked against a byte-exact hash of the note body and logged with its before and after, so it can be reverted. A kill switch stops it by hand, and the state stays consistent.</p>
+    body = f"""<h1>An agent job built to be left alone</h1>
+<p class="lede">Vault Gardener is built to run every 15 minutes over an Obsidian-style notes vault: a Watcher finds new or changed notes, a Classifier tags them and a Linker connects them, under a supervisor that stops everything when cost, tokens or errors pass a limit. The agents may only add frontmatter tags and a type and append a managed Related section; every write is checked against a byte-exact hash of the note body and logged with its before and after, so it can be reverted unless the owner has edited the note since. A kill switch stops it by hand, and the state stays consistent.</p>
 {DIAGRAM}
 <section aria-labelledby="what">
 <h2 id="what">What you are looking at</h2>
@@ -568,7 +568,7 @@ def page_note(m: Model, path: str, chs: list[dict[str, Any]]) -> str:
     owner = [(t, e) for t, evs in sorted(m.events.items()) for e in evs if e["path"] == path]
     owner_html = "".join(
         f'<p class="callout">{"Owner edit" if e["action"] == "user_edit" else "Inbox arrival"} before tick {t} (from <code>fixtures/arrivals.json</code>)'
-        + (f': the owner appended <code>{esc(e["append"].strip())}</code>. The next pass re-read the note and logged no new write: the tags, type and links it would add were already there.' if e["action"] == "user_edit" else ": the note was dropped into the vault as written above (the first “before”).")
+        + (f': the owner appended <code>{esc(e["append"].strip())}</code>. The next pass re-read the note and logged no new write: the tags, type and links it would add were already there.' if e["action"] == "user_edit" else ": the note was dropped into the vault as shown in the first “before” below.")
         + "</p>" for t, e in owner)
     intro = FEATURED.get(path, "")
     body = f"""<p class="crumb"><a href="index.html">All notes</a></p>
@@ -576,7 +576,7 @@ def page_note(m: Model, path: str, chs: list[dict[str, Any]]) -> str:
 {f'<p class="lede">{esc(intro)}</p>' if intro else ""}
 {owner_html}
 {"".join(parts)}
-{src("the <code>changes</code> table of the build-time 96-tick simulation (whole file before and after each write). The synthetic note text comes from <code>fixtures/</code>.")}"""
+{src("the <code>changes</code> table of the build-time 96-tick simulation (whole file before and after each write). The note text is synthetic: titles and body lines generated from hobby vocabulary by <code>fixtures/make_fixtures.py</code>, so a body need not match its title.")}"""
     return page(path, body, href=href)
 
 
@@ -593,7 +593,7 @@ def page_refusal(m: Model) -> str:
     body = f"""<h1>An edit the safety rules stopped</h1>
 <p class="lede">The model only proposes. Two layers stand between a proposal and the file: validation drops what is outside the taxonomy or the vault, and the write path refuses any edit that would touch the body.</p>
 <section aria-labelledby="hard"><h2 id="hard">The write path refuses a body edit</h2>
-<p class="callout"><strong>Constructed for this page.</strong> No recorded response proposes this edit. The site generator takes the real Classifier write for <code>{esc(r["path"])}</code> and adds one extra space to the title line — the bug a careless agent might have — then hands it to the real write path, <code>State.write_note</code>, on a fresh copy of the vault. The same construction is tested in <code>tests/test_supervisor.py::test_a_safety_violation_trips_and_writes_nothing</code>.</p>
+<p class="callout"><strong>Constructed for this page.</strong> No recorded response proposes this edit. The site generator takes the recorded run's Classifier write for <code>{esc(r["path"])}</code> and rewrites its title line — the kind of overreach a careless agent might make — then hands it to the real write path, <code>State.write_note</code>, on a fresh copy of the vault. A similar title edit is tested in <code>tests/test_supervisor.py::test_a_safety_violation_trips_and_writes_nothing</code>.</p>
 {diff_table(rows, f"Refused edit on {r['path']} (constructed)", "refused-diff")}
 <dl class="kv"><dt>Exception raised by the write path</dt><dd><code>SafetyViolation: {esc(r["message"])}</code></dd>
 <dt>Problems found by <code>safety.check_change</code></dt><dd>{"; ".join(f"<code>{esc(p)}</code>" for p in r["problems"])}</dd>
@@ -601,7 +601,7 @@ def page_refusal(m: Model) -> str:
 <dt>Changes logged</dt><dd>{r["changes_logged"]}</dd></dl>
 <p>In a running worker the same refusal also trips the supervisor with reason <code>safety</code> and sets the kill switch.</p></section>
 <section aria-labelledby="val"><h2 id="val">Proposals validation dropped during the recorded day</h2>
-<p>These are real: each comes from a hand-written recorded response, with its designed mistake (D-24).</p>
+<p>These happened in the recorded run: each comes from a hand-written recorded response, with its designed mistake (D-24).</p>
 <ul class="facts">{tag_items}{link_items}{type_items}{err_items}</ul></section>
 {src("the refused edit is run by the site generator at build time; the dropped proposals are the <code>tags_rejected</code>, <code>links_rejected</code> and <code>errors</code> rows of the build-time 96-tick simulation, and match the “Rejected tags”, “rejected links” and “Notes parked” lines of <code>docs/daily-report-simulated.md</code>.")}
 <p><a class="next" href="kill-switch.html">Next: the kill switch and a revert →</a></p>"""
@@ -651,7 +651,7 @@ def parse_table(md: str) -> list[tuple[str, str]]:
 
 
 def _fig_table(md: str, source: str, caption: str) -> str:
-    trs = "".join(f'<tr><th scope="row">{esc(lbl)}</th><td data-source="{source}" data-label="{esc(lbl)}">{inline_md(val)}</td></tr>' for lbl, val in parse_table(md))
+    trs = "".join(f'<tr><th scope="row">{inline_md(lbl)}</th><td data-source="{source}" data-label="{esc(lbl)}">{inline_md(val)}</td></tr>' for lbl, val in parse_table(md))
     return (f'<div class="scroll" role="region" aria-label="{esc(caption)}" tabindex="0"><table class="figs"><caption>{esc(caption)}</caption>'
             f'<thead><tr><th scope="col">Figure, as the report names it</th><th scope="col">Value</th></tr></thead><tbody>{trs}</tbody></table></div>')
 
@@ -663,11 +663,11 @@ def page_results(m: Model) -> str:
 <section aria-labelledby="daily"><h2 id="daily">Daily report, 96-tick simulated day</h2>
 {_fig_table(m.daily_md, DAILY_REPORT, "Daily report figures")}
 <ul class="quoted">{"".join(f'<li data-source="{DAILY_REPORT}">{inline_md(ln)}</li>' for ln in daily_lines)}</ul>
-{src(f"<code>{DAILY_REPORT}</code>, reproduced byte for byte by CI's 96-tick simulation step. Tokens and cost are estimated from hand-written recorded responses (characters ÷ 4), not a model's usage or a bill.")}
+{src(f"<code>{DAILY_REPORT}</code>, regenerated and compared byte for byte by the site build (which the test suite runs); CI regenerates it too. Tokens and cost are estimated from hand-written recorded responses (characters ÷ 4), not a model's usage or a bill.")}
 </section>
 <section aria-labelledby="quality"><h2 id="quality">Quality against the hand-labeled sample</h2>
 {_fig_table(m.quality_md, QUALITY_REPORT, "Quality report figures")}
-{src(f"<code>{QUALITY_REPORT}</code>, reproduced byte for byte by CI's quality step. These numbers describe the designed mistakes in the hand-written recorded responses (D-24), scored against <code>fixtures/labels.json</code>; they are not a measurement of any model.")}
+{src(f"<code>{QUALITY_REPORT}</code>, regenerated and compared byte for byte by the site build (which the test suite runs); CI regenerates it too. These numbers describe the designed mistakes in the hand-written recorded responses (D-24), scored against <code>fixtures/labels.json</code>; they are not a measurement of any model.")}
 </section>
 <section aria-labelledby="not-verified"><h2 id="not-verified">Not verified</h2>
 <p>From <code>NEXT.md</code> (2026-11-24 entry), as written:</p>
@@ -712,6 +712,7 @@ main{padding-bottom:3rem}
 .diagram{margin:1.5rem 0;display:grid;gap:1rem;grid-template-columns:minmax(0,1fr)}
 @media (min-width:56rem){.diagram{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}}
 .diagram svg{width:100%;height:auto;max-width:640px}
+@media (max-width:30rem){.diagram svg{display:none}}
 .diagram rect{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
 .diagram rect.strong{stroke:var(--accent);stroke-width:3}
 .diagram text{fill:var(--ink);font:15px system-ui,sans-serif}
