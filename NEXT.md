@@ -1,5 +1,27 @@
 # NEXT
 
+## 2026-12-24 — recorded-replay web demo (branch `demo-live`, one draft PR, unmerged, **not deployed**)
+
+Go: Shane in chat, 2026-12-24 ("G1 + G5 demos") (D-44). Built unattended. Nothing is hosted; no account, service, domain, environment value or secret was created.
+
+**Built:**
+- `gardener demo-site --out site/` (`src/vault_gardener/site.py`): a static site of 75 pages generated from the recorded simulation, with no JavaScript, no forms, no external resources and no new dependency (D-45). Journey: landing + diagram → the 96-tick simulated day (quiet tick 3, busy tick 0, breaker tick 18 from the forced cost-spike run, D-49) → each of the 68 changed notes' writes as before/after diffs → a refusal (one labelled, constructed body edit refused by the real write path, plus the day's real validation drops, D-50) → kill switch + revert of the whole day (130 reverted, 6 conflicts on the 3 owner-edited notes, D-52) → results quoted from the two committed reports, with the not-verified list. The build refuses to write a site if its fresh reports differ from the committed ones by one byte.
+- `tests/test_demo_site.py` (12 tests): two builds byte-identical; results figures equal the cited report rows; timeline totals reconcile; every diff touches only frontmatter/Related; no agent output outside `fixtures/recorded.json`; internal links resolve; label, CSP, no script/form/style attribute on every page; robots.txt; WCAG AA contrast by computation, light and dark; render.yaml headers.
+- `render.yaml` (static site, `autoDeployTrigger: "off"`, headers, no env values; D-47, D-48), `docs/DEPLOY.md`, `docs/prds/PRD-demo-live.md`, screenshots in `docs/demo/`, README "Live demo" section, five-minute web walk-through in `docs/DEMO.md` (13 stops kept), D-44..D-57.
+- Independent review (fresh agent, no build context): 0 wrong figures; 2 must-fix (this entry; D-44 wording) and 9 should-fix, all fixed or answered in the PR body.
+
+**Gate (local, final tree, `G0_DB_PATH` unset):** `uv sync --frozen` exit 0 · `ruff check .` All checks passed! · `mypy` no issues in 18 source files · `pytest` 104 passed · 96-tick simulate exit 0, report byte-identical to `docs/daily-report-simulated.md` · quality exit 0, byte-identical to `docs/quality-report.md` · `gardener demo` "Demo passed." · `demo-site` built twice, 77 files byte-identical · all 75 pages opened in Chromium at 375 px, light and dark: no console error, no failed request, no horizontal overflow; first Tab reaches the skip link. CI on the PR: see the PR.
+
+**Cost:** no model call, $0 model spend. Tokens of this build session: not measured (no figure available to the session).
+
+**Not verified:** no Render build has ever run (the docs could not be fetched; blueprint keys copied from the Handhold blueprint); not deployed; Chromium only, no Safari/Firefox/screen reader; the D-43 traceback is still there (fixing it changes an existing test, D-54); everything in the 2026-11-24 list below still stands.
+
+**You:**
+1. Read the draft PR and open the site locally: `uv run gardener demo-site --out site && python3 -m http.server -d site 8000`.
+2. Click through the five-minute walk-through in `docs/DEMO.md` (not yet clicked through by you).
+3. If you want it public: merge, then follow `docs/DEPLOY.md` (create the static site from `render.yaml`, confirm Auto-Deploy is Off, smoke test).
+4. Decide D-48 (`autoDeployTrigger` vs `autoDeploy: false`) if Render complains.
+
 ## 2026-11-24 — pre-live portfolio pack, docs only (branch `portfolio-pack/2026-11-24`, draft PR, unmerged)
 
 **Not deployed.** Nothing here is live, hosted or launched. Docs only: no code, test, fixture, config, CI or generated report changed.
