@@ -60,6 +60,20 @@ Each stop says how it was checked on 2026-11-24 (branch `portfolio-pack/2026-11-
 13. **Traces.** `<state>/traces.jsonl` holds one span tree per tick (OpenTelemetry, local file only, D-18).
     Verified by test `test_traces_one_span_per_tick_with_agent_call_children`; the file was produced by the stop 9 command.
 
+## Five-minute interview walk-through (web demo)
+
+Added 2026-12-24. The same story in a browser, for someone without a terminal: `uv run gardener demo-site --out site && python3 -m http.server -d site 8000`, open http://127.0.0.1:8000/. **Not deployed**; every page says it is a recorded replay of a simulated day on the synthetic vault with hand-written recorded responses and no live model. Each number on it comes from this repo and the build refuses to run if the two committed reports drift. Checked by `tests/test_demo_site.py`.
+
+| Minute | Page | Say | Point at |
+|---|---|---|---|
+| 0:00–0:45 | **Start** (`index.html`) | "An agent job you can leave alone: three agents tend a notes vault every 15 minutes, and the safety lives outside the model." | The diagram: supervisor before every call, the one write path, the logged change, kill switch and revert beside it, the G0 marks. The yellow label: simulated day, recorded responses, no model. |
+| 0:45–1:45 | **1 · The day** (`day.html`) | "Most ticks do nothing and cost nothing; the start-up backlog is the only busy one." | The quiet tick (0 calls), the busy tick 0 (125 calls), the strip of 96 ticks, the totals that match the daily report. |
+| 1:45–2:30 | **2 · Breaker trips** (`breaker.html`) | "Force a runaway prompt from tick 10; the first call after it, at tick 18, crosses the cap and the job stops." | The alert's reason and detail; 0 model calls in the next 3 ticks; 0 consistency problems. The error-burst trip below it. |
+| 2:30–3:30 | **3 · Before and after** (`notes/index.html` → `inbox/aphids-on-the-kale`) | "Every write is a whole-file before and after. The body never changes, and the page proves it per write." | The `+` rows marked frontmatter or Related only; "body 0"; the body hash "identical"; the recorded response the change came from. Then `logs/sourdough-starter-log`: the owner's own Related heading is left alone and its link not repeated (D-26). |
+| 3:30–4:15 | **4 · A refusal** (`refusal.html`) | "Two layers: validation drops what is outside the taxonomy or the vault; the write path refuses any body edit." | The constructed edit (labelled as constructed) refused with `body changed`, file unchanged, 0 changes logged. The real dropped proposals: `topic/baking`, `pi-hole-setup`, the malformed answer parked after 3 tries. |
+| 4:15–4:45 | **5 · Kill switch and revert** (`kill-switch.html`) | "Kill it by hand and it will not restart until I resume it. Revert undoes the day, except where I typed afterwards." | 130 reverted, 6 conflicts on the 3 owner-edited notes, the aphids note byte-identical to its arrival (SHA-256 shown). |
+| 4:45–5:00 | **6 · Results** (`results.html`) | "These are the report's numbers, each with its file, and here is what has not been verified." | The "Not verified" section: no wall-clock day, no live model call, not deployed. |
+
 ## What this walk-through does not show
 
 - A real 24-hour wall-clock run, a live model call, real tokens or a real bill.
