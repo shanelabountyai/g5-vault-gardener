@@ -4,7 +4,7 @@ Build log G5, Agentic AI track, the capstone. Every 15 minutes three agents tend
 
 This is a portfolio sample build. It runs on a **synthetic vault** (63 made-up notes; D-1) and **hand-written recorded model responses** (no API key, no live call, $0 spend; D-9). Token counts are estimated as characters / 4. **Every number below describes those fixtures, not a model.** The 24-hour criterion is proved with a 96-tick simulated clock; **a real 24-hour wall-clock run has not been done** (owner step).
 
-Spec: `docs/prd.md` · decisions: `docs/DECISIONS.md` (D-1..D-26) · backlog: `docs/BACKLOG.md` · reports: `docs/daily-report-simulated.md`, `docs/quality-report.md` · state and hand steps: `NEXT.md`. Only the code version is built here; the n8n version (G5·B) is the owner's hand build (D-2).
+Spec: `docs/prd.md` · decisions: `docs/DECISIONS.md` (D-1 onward) · backlog: `docs/BACKLOG.md` · reports: `docs/daily-report-simulated.md`, `docs/quality-report.md` · state and hand steps: `NEXT.md`. Only the code version is built here; the n8n version (G5·B) is the owner's hand build (D-2).
 
 ## At a glance
 
@@ -63,6 +63,16 @@ Pinned to `shanelabountyai/g0-shared-layer@6f5e605` exactly as G3·C (D-7). **ob
 | Safety rules | `tests/test_safety.py` (written first), `test_a_safety_violation_trips_and_writes_nothing`, `test_kill_switch_mid_tick_leaves_the_state_consistent`, `test_revert_all_restores_the_vault_byte_for_byte` |
 
 On the recorded fixtures (`gardener simulate`, `gardener quality`, 2026-11-21): a 96-tick day made 145 model calls, 68 notes processed, 79 tags and 203 links added, 3 errors (one designed malformed response, retried and parked), 0 trips, ~144.8k estimated tokens, $0.0156 estimated. Against the 20-note labeled sample: tag precision 0.9375, tag recall 0.9091, type accuracy 0.95, link precision 0.9661, 17/20 notes pass the G0 rubric. These come from mistakes written into the fixtures on purpose (D-24); they say the measuring works, not how good a model is.
+
+## Live demo (not yet deployed; a recorded replay)
+
+**Not yet deployed.** A static, recorded-replay web demo is built from this repo by `gardener demo-site` (D-45): the simulated day as a timeline, the breaker trip, every note's before-and-after diff, a refused edit, the kill switch and a revert, and the two reports' figures with their sources. No server code, no JavaScript, no model call; it is labelled on every page as a replay of a simulated day on the synthetic vault. Build and open it locally in one command:
+
+```bash
+uv run gardener demo-site --out site && python3 -m http.server -d site 8000   # then open http://127.0.0.1:8000/
+```
+
+Spec: `docs/prds/PRD-demo-live.md` · hosting config (not deployed): `render.yaml`, steps in `docs/DEPLOY.md` · screenshots: `docs/demo/`.
 
 ## Running it
 

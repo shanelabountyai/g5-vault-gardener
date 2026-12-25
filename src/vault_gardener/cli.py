@@ -8,6 +8,7 @@
   gardener revert --state S --vault V (--run RUN_ID | --all)               undo agent changes
   gardener kill --state S --vault V [--reason TEXT] / resume / status      the kill switch
   gardener demo                                                            one-command walkthrough
+  gardener demo-site [--out site]                                          static recorded-replay web demo (D-45)
 
 Exit codes: 0 ok, 1 error, 2 supervisor tripped / safety problem found, 3 kill switch set.
 """
@@ -200,6 +201,20 @@ def cmd_demo(a: argparse.Namespace) -> int:
     return run_demo(Path(a.out) if a.out else None)
 
 
+def cmd_demo_site(a: argparse.Namespace) -> int:
+    from vault_gardener.site import SiteBuildError, build_site
+
+    try:
+        _, files = build_site(Path(a.out), Path(a.work) if a.work else None)
+    except SiteBuildError as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 2
+    pages = sum(1 for f in files if f.endswith(".html"))
+    print(f"wrote {len(files)} files ({pages} pages) to {a.out}; open {Path(a.out) / 'index.html'}")
+    print("NOTE: recorded replay of a simulated day on the synthetic vault; no model was called.", file=sys.stderr)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gardener", description="Vault Gardener (G5·C) — synthetic vault, recorded model by default.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -260,6 +275,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("demo", help="one-command walkthrough")
     s.add_argument("--out", help="directory for the demo's state dirs and reports (default: a temp dir)")
     s.set_defaults(fn=cmd_demo)
+
+    s = sub.add_parser("demo-site", help="build the static recorded-replay web demo (no server, no model call)")
+    s.add_argument("--out", default="site", help="output directory, replaced on each build (default: site)")
+    s.add_argument("--work", help="directory for the build's simulation state (default: a temp dir, removed after)")
+    s.set_defaults(fn=cmd_demo_site)
     return p
 
 
