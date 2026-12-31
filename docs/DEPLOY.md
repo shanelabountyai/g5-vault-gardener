@@ -13,7 +13,7 @@ What gets deployed: plain HTML, one stylesheet and `robots.txt`, built on Render
 
 1. **You:** In the Render dashboard, **New → Blueprint**, pick `shanelabountyai/g5-vault-gardener`, branch `main`. Render reads `render.yaml` and proposes one static site, `vault-gardener-demo`. No environment values are asked for; if any are, stop: the blueprint has none.
 2. **You:** Apply. The first build runs: `pip install uv && uv sync --frozen --no-dev && uv run --frozen --no-dev gardener demo-site --out site`. It needs network access to PyPI and to GitHub for the pinned G0 dependency (public repo). Expect it to print `wrote 77 files (75 pages) to site`.
-3. **You:** Open the service's **Settings** and confirm **Auto-Deploy** is **Off** and pull-request previews are off. (`render.yaml` sets `autoDeployTrigger: "off"`, the key your Handhold blueprint uses; the build session could not read Render's docs to confirm it, D-48.) If it shows On, set it to Off by hand.
+3. **You:** Open the service's **Settings** and confirm **Auto-Deploy** is **Off** and pull-request previews are off. (`render.yaml` sets `autoDeployTrigger: "off"`, which [Render's Blueprint spec](https://render.com/docs/blueprint-spec) documents; confirmed 2026-12-30.) If it shows On, set it to Off by hand.
 4. **You:** Smoke test the `.onrender.com` URL:
    - `/` shows "An agent job built to be left alone" and the yellow **Recorded replay** label.
    - Click through all six journey links; each page loads with styling.
@@ -21,6 +21,8 @@ What gets deployed: plain HTML, one stylesheet and `robots.txt`, built on Render
    - Response headers (browser dev tools, Network tab, or `curl -sI <url>`): `Content-Security-Policy` ending in `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
    - The browser console shows no CSP violation.
 5. **You (optional):** custom domain. Settings → Custom Domains → add e.g. `gardener.<your-domain>`, add the CNAME Render shows at your DNS provider, wait for the certificate. The `Strict-Transport-Security` header is one year without `includeSubDomains`, so it covers only that host.
+
+6. **You:** After the site is up, README's "Web demo (…not yet deployed)" section and `docs/DEMO.md`'s "Not deployed" lines are out of date. Update them in the next pull request. The Results page needs no change: its deployment note is dated (D-58).
 
 To publish a later change: merge to `main`, then **Manual Deploy → Deploy latest commit** (auto-deploy is off on purpose).
 

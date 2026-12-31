@@ -22,7 +22,7 @@ The project is a command-line tool. Its proof (`gardener demo`, two committed re
 - The build stops with an error unless its fresh daily report and quality report are byte-identical to `docs/daily-report-simulated.md` and `docs/quality-report.md`.
 - Pages: `index.html`, `day.html`, `breaker.html`, `notes/index.html` + one page per changed note, `refusal.html`, `kill-switch.html`, `results.html`.
 - `render.yaml` (one free static site, auto-deploy off, security headers) and `docs/DEPLOY.md` (hand steps, rollback). Not deployed.
-- Tests, screenshots under `docs/demo/`, README "Live demo" section, five-minute walk-through in `docs/DEMO.md`.
+- Tests, screenshots under `docs/demo/`, README "Web demo" section, five-minute walk-through in `docs/DEMO.md`.
 
 ## Out of scope
 
