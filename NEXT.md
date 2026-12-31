@@ -1,5 +1,25 @@
 # NEXT
 
+## 2026-12-30 — pre-merge review of PR #4 (branch `demo-live`, unmerged, **not deployed**)
+
+Reviewed: the whole diff by a fresh review agent, then fixed here. No secret, wrong figure or blocking defect was found.
+
+**Fixed:**
+- The Results page said "has not been deployed", which a host build would have published as a false statement. It is now dated (D-58).
+- `gardener demo-site --out DIR` deleted any existing folder without asking. It now refuses one that is not new, empty or an earlier build (D-60).
+- The landing page misstated when error burst and failure share are checked, and the error-burst "0 calls after" could only ever read 0. Both corrected (D-59).
+- Eight new test cases: the full replay banner, both drift guards, breaker and kill-switch figures, the folder guard, and no `G5_*` or `G0_DB_PATH` leak. The `render.yaml` test now also covers branch, previews and plan. No existing assertion, fixture, recording or report changed.
+
+**Gate (local, `ci.yml` steps):** `uv sync --frozen` exit 0 · `ruff check .` exit 0 · `mypy` exit 0, 18 files · `pytest` exit 0, **112 passed** · 96-tick simulation and quality run exit 0, both reports byte-identical to the committed ones · 75 pages in Chromium at 390 and 1280 px, light and dark: no console messages, off-site requests or page overflow. CI: see the PR.
+
+**Open (optional, only if you host it):** `render.yaml` installs `uv` without a version pin, and uses `pullRequestPreviewsEnabled`, which may be an older spelling. `docs/DEPLOY.md` step 3 has you check previews are off.
+
+**Not verified:** any Render build; Safari, Firefox, a screen reader; the 2026-12-24 and 2026-11-24 lists below still stand.
+
+**You:**
+1. Merge PR #4 if you agree. It deploys nothing.
+2. Only if you want it public: follow `docs/DEPLOY.md`.
+
 ## 2026-12-24 — recorded-replay web demo (branch `demo-live`, one draft PR, unmerged, **not deployed**)
 
 Go: Shane in chat, 2026-12-24 ("G1 + G5 demos") (D-44). Built unattended. Nothing is hosted; no account, service, domain, environment value or secret was created.
@@ -20,7 +40,7 @@ Go: Shane in chat, 2026-12-24 ("G1 + G5 demos") (D-44). Built unattended. Nothin
 1. Read the draft PR and open the site locally: `uv run gardener demo-site --out site && python3 -m http.server -d site 8000`.
 2. Click through the five-minute walk-through in `docs/DEMO.md` (not yet clicked through by you).
 3. If you want it public: merge, then follow `docs/DEPLOY.md` (create the static site from `render.yaml`, confirm Auto-Deploy is Off, smoke test).
-4. Decide D-48 (`autoDeployTrigger` vs `autoDeploy: false`) if Render complains.
+4. ~~Decide D-48 (`autoDeployTrigger` vs `autoDeploy: false`) if Render complains.~~ Closed 2026-12-30: the key is documented (D-58).
 
 ## 2026-11-24 — pre-live portfolio pack, docs only (branch `portfolio-pack/2026-11-24`, draft PR, unmerged)
 
