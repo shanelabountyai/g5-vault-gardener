@@ -1,4 +1,4 @@
-"""`gardener demo-site`: a static, recorded-replay web demo generated from the simulation (D-44..D-57).
+"""`gardener demo-site`: a static, recorded-replay web demo generated from the simulation (D-44..D-60).
 
 Everything on the site is computed at build time by running this repo's own code on temporary copies of the
 synthetic vault, with the recorded (hand-written) responses and a simulated clock: no model is called, nothing
@@ -58,17 +58,18 @@ NAV = [
     ("results.html", "6 · Results"),
 ]
 
-# Not verified for the demo itself (stated on the results page next to NEXT.md's list).
+# Not verified for the demo itself (stated on the results page next to NEXT.md's list). Dated, because a host build publishes
+# this text: it must still be true on a deployed copy (D-58).
 DEMO_NOT_VERIFIED = [
-    "This site has not been deployed anywhere. It exists as files built by `gardener demo-site`.",
-    "The host build command in `render.yaml` has not been run on Render, and its keys were not checked against Render's documentation (D-48).",
+    "As of 2026-12-30, this site had not been deployed anywhere; it existed only as files built by `gardener demo-site`.",
+    "As of the same date, the host build command in `render.yaml` had never been run on Render.",
     "Screenshots were taken in Chromium only (Playwright). Safari, Firefox and a screen reader were not tried.",
     "Colour contrast is checked by computing WCAG ratios for the stylesheet's colour pairs in a test, not by an audit tool.",
 ]
 
 
 class SiteBuildError(RuntimeError):
-    """The fresh simulation does not reproduce a committed report; no site is written."""
+    """No site is written: the simulation does not reproduce a committed report, or the output folder is not safe to replace."""
 
 
 # -- collection -----------------------------------------------------------------------------------------------------------------
@@ -88,6 +89,7 @@ class Model:
     spike_trip: dict[str, Any]
     burst_summary: dict[str, Any]
     burst_trip: dict[str, Any]
+    burst_errors: tuple[int, int]  # failed calls recorded up to the stop, and in the 3 ticks after it (D-59)
     kill_message: str
     revert: dict[str, Any]
     refusal: dict[str, Any]
@@ -100,14 +102,14 @@ class Model:
 
 
 @contextmanager
-def _no_g0_db_override() -> Iterator[None]:
-    """G0_DB_PATH would make every simulation share one G0 file and pollute the figures (D-32); clear it for the build."""
-    saved = os.environ.pop("G0_DB_PATH", None)
+def _clean_environment() -> Iterator[None]:
+    """G0_DB_PATH would make every simulation share one G0 file and pollute the figures (D-32), and a G5_* limit would change
+    where the breakers trip; clear them for the build."""
+    saved = {k: os.environ.pop(k) for k in list(os.environ) if k == "G0_DB_PATH" or k.startswith("G5_")}
     try:
         yield
     finally:
-        if saved is not None:
-            os.environ["G0_DB_PATH"] = saved
+        os.environ.update(saved)
 
 
 def _runs(db: Path) -> list[dict[str, Any]]:
@@ -218,6 +220,13 @@ def collect(work: Path) -> Model:
     spike = simulate(work / "spike", ticks=TICKS, inject=("cost-spike", 10))
     spike_runs = _runs(work / "spike" / "state.sqlite")
     burst = simulate(work / "burst", ticks=TICKS, inject=("error-burst", 0))
+    st = State(work / "burst" / "state.sqlite", burst.vault, SimClock())
+    try:
+        error_ticks = [int(r["tick"]) for r in st.conn.execute("SELECT tick FROM errors")]
+    finally:
+        st.close()
+    stop = burst.stopped_at if burst.stopped_at is not None else TICKS
+    burst_errors = (sum(1 for t in error_ticks if t <= stop), sum(1 for t in error_ticks if t > stop))
 
     # 4. The quality run, and its report exactly as `gardener quality --out` renders it.
     q = run_quality(work / "quality")
@@ -234,7 +243,8 @@ def collect(work: Path) -> Model:
     }
     return Model(day_ticks=ticks, day_summary=day.summary(), events=events, errors=errors, changes=changes, notes=notes,
                  originals=originals, spike_ticks=spike_runs, spike_summary=spike.summary(), spike_trip=_strip_run(spike.trips[0]),
-                 burst_summary=burst.summary(), burst_trip=_strip_run(burst.trips[0]), kill_message=kill_message, revert=revert,
+                 burst_summary=burst.summary(), burst_trip=_strip_run(burst.trips[0]), burst_errors=burst_errors,
+                 kill_message=kill_message, revert=revert,
                  refusal=_refusal(work, changes), recorded=recorded, daily_md=committed_day, quality_md=committed_q,
                  next_not_verified=_next_not_verified(), rejections=rejections)
 
@@ -396,7 +406,7 @@ DIAGRAM = """<figure class="diagram">
 <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <g class="flow">
 <rect x="20" y="10" width="400" height="64" rx="10"/><text x="40" y="38" class="h">New or changed note</text><text x="40" y="60">Watcher finds it on the next 15-minute tick</text>
-<rect x="20" y="104" width="400" height="74" rx="10"/><text x="40" y="132" class="h">Supervisor</text><text x="40" y="154">Daily cost and token budget, error burst,</text><text x="40" y="172">failure share; refuses the call past a limit</text>
+<rect x="20" y="104" width="400" height="74" rx="10"/><text x="40" y="132" class="h">Supervisor</text><text x="40" y="154">Cost and token budget around every call; error</text><text x="40" y="172">burst on each error; failure share each tick</text>
 <rect x="20" y="208" width="190" height="84" rx="10"/><text x="36" y="236" class="h">Classifier</text><text x="36" y="258">adds taxonomy tags</text><text x="36" y="278">and a type if missing</text>
 <rect x="230" y="208" width="190" height="84" rx="10"/><text x="246" y="236" class="h">Linker</text><text x="246" y="258">appends a managed</text><text x="246" y="278">Related section</text>
 <rect x="20" y="322" width="400" height="92" rx="10" class="strong"/><text x="40" y="350" class="h">Safety check (the only write path)</text><text x="40" y="372">lease held · file unchanged since read (CAS)</text><text x="40" y="392">body hash identical · only tags, type, Related</text>
@@ -422,7 +432,7 @@ DIAGRAM = """<figure class="diagram">
 <figcaption>
 <ol class="flow-text">
 <li><strong>New or changed note.</strong> The Watcher finds it; it writes the state table only. <span class="g0tag">G0 health</span> is checked before the worker starts.</li>
-<li><strong>Supervisor.</strong> Before and after every model call: daily cost and token budget, error burst, failure share. Spend is read back from <span class="g0tag">G0 observability</span>, where every call is logged.</li>
+<li><strong>Supervisor.</strong> Before and after every model call: daily cost and token budget. On each error: error burst. At the end of each tick: failure share. Spend is read back from <span class="g0tag">G0 observability</span>, where every call is logged.</li>
 <li><strong>Workers.</strong> The Classifier adds taxonomy tags and a type if missing; the Linker appends a managed Related section. Their output is validated: tags outside the taxonomy and links to unknown notes are dropped.</li>
 <li><strong>Safety check.</strong> The one write path checks the lease, re-reads the file (compare-and-swap), and runs <code>safety.check_change</code>: body hash identical, only <code>tags</code>, <code>type</code> and Related changed. A violation writes nothing and trips the supervisor.</li>
 <li><strong>Logged change.</strong> Whole file before and after, two-phase. Each tick records a <span class="g0tag">G0 measurement</span> event; the quality check uses <span class="g0tag">G0 evaluation</span>.</li>
@@ -513,7 +523,7 @@ def page_breaker(m: Model) -> str:
 <li>Note bodies changed by agents: <strong>{s["bodies_changed_by_agents"]}</strong>; files deleted: <strong>{s["files_deleted"]}</strong></li>
 <li>The switch stays set across restarts until the owner runs <code>gardener resume</code>.</li></ul>
 <h2>The other breaker: an error burst</h2>
-<p>A third simulated run forces every call to fail from tick 0. The supervisor trips <code>{esc(m.burst_trip["reason"])}</code> at tick {b["stopped_at_tick"]}: <code>{esc(m.burst_trip["detail"])}</code>. Model calls in the 3 ticks after: <strong>{b["calls_after_trip"]}</strong>.</p>
+<p>A third simulated run forces every call to fail from tick 0. The supervisor trips <code>{esc(m.burst_trip["reason"])}</code> at tick {b["stopped_at_tick"]}: <code>{esc(m.burst_trip["detail"])}</code>. Failed calls recorded: <strong>{m.burst_errors[0]}</strong> before the stop, <strong>{m.burst_errors[1]}</strong> in the 3 ticks after.</p>
 {src("two more simulations run by the site generator at build time, the same as step 2 of <code>gardener demo</code> (<code>simulate --inject cost-spike@10</code> and <code>--inject error-burst@0</code>); covered by <code>tests/test_supervisor.py</code> (<code>test_ac2_cost_spike_trips_and_stops</code>, <code>test_ac3_error_burst_trips_and_stops</code>). The alert's run id is omitted because it ends in a random worker id.")}
 <p><a class="next" href="notes/index.html">Next: one note, before and after →</a></p>"""
     return page("Breaker trips", body, href="breaker.html")
@@ -670,7 +680,7 @@ def page_results(m: Model) -> str:
 {src(f"<code>{QUALITY_REPORT}</code>, regenerated and compared byte for byte by the site build (which the test suite runs); CI regenerates it too. These numbers describe the designed mistakes in the hand-written recorded responses (D-24), scored against <code>fixtures/labels.json</code>; they are not a measurement of any model.")}
 </section>
 <section aria-labelledby="not-verified"><h2 id="not-verified">Not verified</h2>
-<p>From <code>NEXT.md</code> (2026-11-24 entry), as written:</p>
+<p>From <code>NEXT.md</code> (2026-11-24 entry), with “you” changed to “the owner”:</p>
 <blockquote data-source="NEXT.md"><p>{inline_md(m.next_not_verified)}</p></blockquote>
 <p>And for this demo site:</p>
 <ul class="facts">{"".join(f"<li>{inline_md(x)}</li>" for x in DEMO_NOT_VERIFIED)}</ul>
@@ -765,6 +775,15 @@ footer.site{border-top:2px solid var(--line);padding-top:1rem;padding-bottom:2re
 """
 
 
+def _check_replaceable(out: Path) -> None:
+    """A build replaces its output folder, so it may only be new, empty or an earlier build (D-60)."""
+    if not out.exists() or (out.is_dir() and not any(out.iterdir())):
+        return
+    idx = out / "index.html"
+    if not (idx.is_file() and "Generated by <code>gardener demo-site</code>" in idx.read_text(encoding="utf-8", errors="replace")):
+        raise SiteBuildError(f"{out} exists and is not an earlier demo build; choose an empty or new folder")
+
+
 def render(m: Model, out: Path) -> list[str]:
     files: dict[str, str] = {
         "index.html": page_index(m), "day.html": page_day(m), "breaker.html": page_breaker(m), "notes/index.html": page_notes_index(m),
@@ -787,7 +806,8 @@ def render(m: Model, out: Path) -> list[str]:
 
 def build_site(out: Path, work: Path | None = None) -> tuple[Model, list[str]]:
     """Run the recorded simulations in `work` (a new temp dir by default) and write the site to `out`."""
-    with _no_g0_db_override():
+    _check_replaceable(out)
+    with _clean_environment():
         tmp = Path(tempfile.mkdtemp(prefix="gardener-site-")) if work is None else work
         tmp.mkdir(parents=True, exist_ok=True)
         try:

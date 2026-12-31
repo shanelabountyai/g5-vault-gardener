@@ -277,7 +277,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_demo)
 
     s = sub.add_parser("demo-site", help="build the static recorded-replay web demo (no server, no model call)")
-    s.add_argument("--out", default="site", help="output directory, replaced on each build (default: site)")
+    s.add_argument("--out", default="site", help="output directory: new, empty or an earlier build, which is replaced (default: site)")
     s.add_argument("--work", help="directory for the build's simulation state (default: a temp dir, removed after)")
     s.set_defaults(fn=cmd_demo_site)
     return p

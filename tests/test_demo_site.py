@@ -18,9 +18,10 @@ from urllib.parse import urldefrag
 import pytest
 
 from vault_gardener import note, safety
+from vault_gardener import site as site_mod
 from vault_gardener.cli import main
 from vault_gardener.config import RECORDED_FILE, REPO_DIR
-from vault_gardener.site import CSP, ROBOTS_TXT, STYLE, Model, added_tags_and_links, build_site, diff_rows, parse_table
+from vault_gardener.site import CSP, ROBOTS_TXT, STYLE, Model, SiteBuildError, added_tags_and_links, build_site, diff_rows, parse_table
 
 
 @pytest.fixture(scope="module")
@@ -200,6 +201,102 @@ def test_every_page_is_labelled_and_locked_down(built: tuple[Path, Path, Model])
     assert ROBOTS_TXT.splitlines() == ["User-agent: *", "Allow: /$", "Allow: /index.html", "Allow: /style.css", "Disallow: /"]
 
 
+BANNER = ("Recorded replay. A simulated 96-tick day (15-minute ticks on a simulated clock, not 24 wall-clock hours) on a synthetic vault "
+          "of made-up notes, answered by hand-written recorded responses. No model was called. Nothing here is live. What is not verified")
+
+
+def _text(html_: str) -> str:
+    from html import unescape
+
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", "", html_))).strip()
+
+
+def test_every_page_carries_the_whole_replay_banner(built: tuple[Path, Path, Model]) -> None:
+    root, _, _ = built
+    for name, text in _pages(root).items():
+        m = re.search(r'<p class="replay">(.*?)</p>', text, re.S)
+        assert m and _text(m.group(1)) == BANNER, name
+    assert "No recorded response proposes this edit." in (root / "refusal.html").read_text(encoding="utf-8")
+
+
+def test_the_deployment_note_stays_true_after_a_deploy(built: tuple[Path, Path, Model]) -> None:
+    """The host publishes this page, so it may only say what was true on a stated date (D-58)."""
+    root, _, _ = built
+    text = _text((root / "results.html").read_text(encoding="utf-8"))
+    assert "As of 2026-12-30, this site had not been deployed" in text
+    assert "has not been deployed" not in text and "has not been run on Render" not in text
+
+
+def test_the_supervisor_text_matches_when_each_limit_is_checked(built: tuple[Path, Path, Model]) -> None:
+    """supervisor.py: cost and tokens around a call, error burst in record_error, failure share at the end of a tick."""
+    root, _, _ = built
+    text = _text((root / "index.html").read_text(encoding="utf-8"))
+    assert "Before and after every model call: daily cost and token budget. On each error: error burst. At the end of each tick: failure share." in text
+    assert "Before and after every model call: daily cost and token budget, error burst, failure share" not in text
+
+
+def test_breaker_and_kill_switch_figures_come_from_the_runs(built: tuple[Path, Path, Model]) -> None:
+    root, _, m = built
+    breaker = _text((root / "breaker.html").read_text(encoding="utf-8"))
+    assert f"The daily cap is ${site_mod.DEFAULT_DAILY_CAP_USD:.2f}" in breaker
+    assert f"Model calls in the 3 ticks after the stop: {m.spike_summary['calls_after_trip']}" in breaker
+    # A forced failure raises before the caller counts it, so the evidence is the errors table, not a call count (D-59).
+    assert m.burst_errors == (5, 0)
+    assert "Failed calls recorded: 5 before the stop, 0 in the 3 ticks after" in breaker
+    kill = _text((root / "kill-switch.html").read_text(encoding="utf-8"))
+    rv = m.revert
+    assert rv["reverted"] + len(rv["conflicts"]) == len(m.changes)
+    assert f"Changes reverted: {rv['reverted']} " in kill and f"Conflicts, left alone: {len(rv['conflicts'])} " in kill
+    assert f"{rv['identical']} of {rv['total']}" in kill
+    refusal = _text((root / "refusal.html").read_text(encoding="utf-8"))
+    r = m.refusal
+    assert r["sha_after"] == r["sha_before"] == note.sha256(m.originals[r["path"]])
+    assert f"unchanged (SHA-256 {r['sha_after'][:16]}…, before {r['sha_before'][:16]}…)" in refusal
+    day = (root / "day.html").read_text(encoding="utf-8")
+    for t in m.day_ticks:
+        row = re.search(rf'<tr id="t-{t["tick"]}">(.*?)</tr>', day, re.S)
+        assert row and row.group(1).endswith(f'<td>{t["model_calls"]}</td><td>${t["cost_usd"]:.6f}</td>'), t["tick"]
+
+
+@pytest.mark.parametrize("which", ["DAILY_REPORT", "QUALITY_REPORT"])
+def test_a_drifted_report_stops_the_build(which: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    drifted = tmp_path / "report.md"
+    drifted.write_text((REPO_DIR / getattr(site_mod, which)).read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    monkeypatch.setattr(site_mod, which, str(drifted))
+    with pytest.raises(SiteBuildError, match="differs from"):
+        build_site(tmp_path / "site")
+    assert not (tmp_path / "site").exists()
+
+
+def test_refuses_to_replace_a_folder_that_is_not_an_earlier_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_simulation(work: Path) -> Model:
+        raise AssertionError("the folder must be checked before anything runs")
+
+    monkeypatch.setattr(site_mod, "collect", no_simulation)
+    (tmp_path / "keep.txt").write_text("not a demo", encoding="utf-8")
+    assert main(["demo-site", "--out", str(tmp_path)]) == 2
+    assert (tmp_path / "keep.txt").read_text(encoding="utf-8") == "not a demo"
+
+
+def test_an_earlier_build_is_replaced_and_the_environment_does_not_leak_in(
+    built: tuple[Path, Path, Model], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Over an earlier build, with G0_DB_PATH and a G5_* limit set, the output is the same bytes and both are restored."""
+    import os
+    import shutil
+
+    root, _, _ = built
+    out = tmp_path / "site"
+    shutil.copytree(root, out)
+    (out / "stale.html").write_text("old", encoding="utf-8")
+    monkeypatch.setenv("G0_DB_PATH", str(tmp_path / "shared-g0.sqlite"))
+    monkeypatch.setenv("G5_DAILY_CAP_USD", "0.15")
+    build_site(out)
+    assert _files(out) == _files(root)
+    assert not (tmp_path / "shared-g0.sqlite").exists()
+    assert os.environ["G5_DAILY_CAP_USD"] == "0.15" and os.environ["G0_DB_PATH"].endswith("shared-g0.sqlite")
+
+
 def _lum(hex_: str) -> float:
     rgb = [int(hex_[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
@@ -230,6 +327,7 @@ def test_render_blueprint_is_static_manual_and_sends_the_headers() -> None:
     (svc,) = doc["services"]
     assert svc["runtime"] == "static" and svc["staticPublishPath"] == "./site" and svc["autoDeployTrigger"] == "off"
     assert "gardener demo-site --out site" in svc["buildCommand"] and "envVars" not in svc
+    assert svc["branch"] == "main" and svc["pullRequestPreviewsEnabled"] is False and "plan" not in svc and "previews" not in svc
     headers = {h["name"]: h["value"] for h in svc["headers"] if h["path"] == "/*"}
     assert headers["Content-Security-Policy"] == CSP + "; frame-ancestors 'none'"
     assert headers["X-Content-Type-Options"] == "nosniff" and headers["X-Frame-Options"] == "DENY"
