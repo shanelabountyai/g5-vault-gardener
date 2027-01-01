@@ -10,3 +10,4 @@ out/
 *.sqlite-wal
 *.sqlite-shm
 .env
+site/

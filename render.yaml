@@ -1,0 +1,39 @@
+# Render Blueprint — Vault Gardener recorded-replay demo (static site). NOT DEPLOYED (D-47, D-48).
+#
+# One static site on Render's free static hosting. Nothing runs server-side: the build runs this repo's own
+# recorded simulation (no model call, no API key, no environment values) and publishes plain HTML from site/.
+# Deploys are manual: a push never deploys. Shane's hand steps are in docs/DEPLOY.md.
+#
+# Key names follow Shane's working Handhold blueprint (autoDeployTrigger "off" is the successor of the older
+# autoDeploy: false). The Render docs could not be fetched from the build session: check auto-deploy shows Off
+# in the dashboard after the first sync (docs/DEPLOY.md step 3).
+
+services:
+  - type: web
+    name: vault-gardener-demo
+    runtime: static
+    branch: main
+    buildCommand: pip install uv && uv sync --frozen --no-dev && uv run --frozen --no-dev gardener demo-site --out site
+    staticPublishPath: ./site
+    autoDeployTrigger: "off"
+    pullRequestPreviewsEnabled: false
+    headers:
+      # The same policy as each page's meta tag, plus frame-ancestors (ignored in a meta tag).
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: Permissions-Policy
+        value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000
